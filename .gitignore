@@ -1,0 +1,8 @@
+
+finance.db
+finance.db.bak
+__pycache__/
+.venv/
+.env
+
+frontend.py

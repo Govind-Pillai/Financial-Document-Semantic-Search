@@ -39,10 +39,6 @@ First, install the Python package and its dependencies. You can do this with sta
 
     pip install -e .
 
-Or, if you use [uv](https://github.com/astral-sh/uv) (which we highly recommend for speed):
-
-    uv sync
-
 
 ### 2. Spin Up the Server
 Start the development server with Uvicorn:
