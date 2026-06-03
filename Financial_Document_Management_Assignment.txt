@@ -1,0 +1,66 @@
+FASTAPI FINANCIAL DOCUMENT MANAGEMENT WITH SEMANTIC ANALYSIS
+
+REQUIREMENTS & ARCHITECTURE OVERVIEW:
+You can use FastAPI, relational db, langchain, vector db such as Qdrant, Chroma, or FAISS.
+Create a FastAPI application for financial document management with semantic analysis capabilities.
+The system should help organizations store, manage, analyze, and retrieve financial documents such as reports, invoices, and agreements using AI-powered semantic search.
+
+1. API IMPLEMENTATION
+• Design a financial document management API
+• Create APIs to upload, manage, and retrieve financial documents.
+
+CORE APIS TO IMPLEMENT:
+- POST /auth/register : Register a new user
+- POST /auth/login : User authentication
+- POST /documents/upload : Upload a financial document
+- GET /documents : Retrieve all documents
+- GET /documents/{document_id} : Retrieve document details
+- DELETE /documents/{document_id} : Delete a document
+- GET /documents/search : Search documents by metadata
+
+Document metadata should include:
+- document_id
+- title
+- company_name
+- document_type (invoice, report, contract)
+- uploaded_by
+- created_at
+
+ROLE-BASED ACCESS CONTROL (RBAC)
+• Create user roles and permissions. Roles may include: Admin, Financial Analyst, Auditor, Client.
+- POST /roles/create : Create a role
+- POST /users/assign-role : Assign role to user
+- GET /users/{id}/roles : Get roles assigned to user
+- GET /users/{id}/permissions : View user permissions
+
+Role Permissions Mapping:
+- Admin: Full access
+- Analyst: Upload and edit documents
+- Auditor: Review documents
+- Client: View company documents
+
+* Note: Authentication must be implemented using JWT tokens.
+
+2. RAG IMPLEMENTATION
+• Integrate with a vector database for financial documents. Store embeddings of document content in a vector database such as Qdrant, FAISS, or Chroma.
+• Document processing pipeline: Document -> Text Extraction -> Chunking -> Embeddings -> Vector Database
+
+RAG MANAGEMENT APIS:
+- POST /rag/index-document : Generate embeddings and store in vector DB
+- DELETE /rag/remove-document/{id} : Remove document embeddings
+
+EMBEDDING & RETRIEVAL STRATEGY:
+• Implement embeddings specialized for financial text suitable for semantic search.
+• Each document should be split into semantic chunks before generating embeddings.
+• Create a retrieval system for financial insights that retrieves relevant financial information.
+
+RAG SEARCH APIS:
+- POST /rag/search : Perform semantic search
+  Example Request Body: { "query": "financial risk related to high debt ratio" }
+  Response: Most relevant document chunks.
+- GET /rag/context/{document_id} : Retrieve related document context
+
+RERANKING SYSTEM:
+• Design a reranking system based on financial relevance to improve retrieval results.
+• Retrieval pipeline:
+  User Query -> Embedding -> Vector Search -> Top 20 Results -> Reranking -> Top 5 Most Relevant Results
