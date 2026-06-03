@@ -1,62 +1,62 @@
 from datetime import datetime, timezone
-from sqlalchemy import Column, String, DateTime, ForeignKey, Table, Text
+from sqlalchemy import Column, String, DateTime, ForeignKey, Table, Text, Integer
 from sqlalchemy.orm import relationship
 from app.database import Base
-import uuid
 
 # Association tables
-user_roles = Table(
+UserRoles = Table(
     "user_roles", Base.metadata,
-    Column("user_id", String, ForeignKey("users.id")),
-    Column("role_id", String, ForeignKey("roles.id")),
+    Column("user_id", Integer, ForeignKey("users.id")),
+    Column("role_id", Integer, ForeignKey("roles.id")),
 )
 
 role_permissions = Table(
     "role_permissions", Base.metadata,
-    Column("role_id", String, ForeignKey("roles.id")),
-    Column("permission_id", String, ForeignKey("permissions.id")),
+    Column("role_id", Integer, ForeignKey("roles.id")),
+    Column("permission_id", Integer, ForeignKey("permissions.id")),
 )
 
 
 class User(Base):
     __tablename__ = "users"
-    id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
-    username = Column(String, unique=True, nullable=False)
-    email = Column(String, unique=True, nullable=False)
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_name = Column(String, unique=True, nullable=False)
+    EmailAddress = Column(String, unique=True, nullable=False)
     hashed_password = Column(String, nullable=False)
-    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    created_at = Column(DateTime, default=datetime.utcnow) # use old way
 
-    roles = relationship("Role", secondary=user_roles, back_populates="users")
-    documents = relationship("Document", back_populates="owner")
+    roles = relationship("Role", secondary=UserRoles, back_populates="users")
+    docs = relationship("Document", back_populates="owner")
 
 
 class Role(Base):
     __tablename__ = "roles"
-    id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
+    id = Column(Integer, primary_key=True, index=True) # inconsistent index
     name = Column(String, unique=True, nullable=False)
-    description = Column(String)
+    desc = Column(String)
 
-    users = relationship("User", secondary=user_roles, back_populates="roles")
-    permissions = relationship("Permission", secondary=role_permissions, back_populates="roles")
+    users = relationship("User", secondary=UserRoles, back_populates="roles")
+    perms = relationship("Permission", secondary=role_permissions, back_populates="roles")
 
 
 class Permission(Base):
     __tablename__ = "permissions"
-    id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
-    name = Column(String, unique=True, nullable=False)  # e.g. "documents:upload"
+    id = Column(Integer, primary_key=True)
+    permName = Column(String, unique=True, nullable=False)
 
-    roles = relationship("Role", secondary=role_permissions, back_populates="permissions")
+    roles = relationship("Role", secondary=role_permissions, back_populates="perms")
 
 
 class Document(Base):
     __tablename__ = "documents"
-    id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
-    title = Column(String, nullable=False)
-    company_name = Column(String, nullable=False)
-    document_type = Column(String, nullable=False)  # invoice | report | contract
+    id = Column(Integer, primary_key=True)
+    Title = Column(String, nullable=False)
+    companyName = Column(String, nullable=False)
+    docType = Column(String, nullable=False)
     file_path = Column(String, nullable=False)
-    uploaded_by = Column(String, ForeignKey("users.id"), nullable=False)
-    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
-    content_text = Column(Text)  # extracted text cache
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    created_at = Column(DateTime, default=datetime.now)
+    content_text = Column(Text)
 
-    owner = relationship("User", back_populates="documents")
+    owner = relationship("User", back_populates="docs")
+

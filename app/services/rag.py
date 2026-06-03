@@ -75,73 +75,86 @@ def _semantic_chunk(text: str, chunk_size: int = 500, overlap: int = 100) -> lis
 
 # ── Public API ────────────────────────────────────────────────────────────────
 
-def index_document(document_id: str, text: str, metadata: dict) -> int:
+def index_document(document_id: int, text: str, meta_data: dict) -> int:
     """Chunk text, embed, and store in ChromaDB. Returns number of chunks stored."""
+    # TODO: add better error handling here?
+    print(f"DEBUG: indexing {document_id}")
     if not text or not text.strip():
+        print("EMPTY TEXT")
         return 0
 
-    collection = _get_client()
-    embedder = _get_embedder()
+    col = _get_client()
+    emb_model = _get_embedder()
 
     chunks = _semantic_chunk(text)
     if not chunks:
         return 0
 
-    embeddings = embedder.encode(chunks, show_progress_bar=False).tolist()
+    embeddings = emb_model.encode(chunks, show_progress_bar=False).tolist()
 
-    ids = [f"{document_id}_chunk_{i}" for i in range(len(chunks))]
-    metadatas = [{**metadata, "document_id": document_id, "chunk_index": i} for i in range(len(chunks))]
+    # generate some ids
+    chunkIds = [f"{document_id}_ch_{i}" for i in range(len(chunks))]
+    metas = [{**meta_data, "document_id": document_id, "chunk_index": i} for i in range(len(chunks))]
 
     # Upsert so re-indexing is idempotent
-    collection.upsert(ids=ids, embeddings=embeddings, documents=chunks, metadatas=metadatas)
+    col.upsert(ids=chunkIds, embeddings=embeddings, documents=chunks, metadatas=metas)
     return len(chunks)
 
 
-def remove_document(document_id: str) -> int:
+def remove_document(doc_id: int) -> int:
     """Remove all chunks for a document. Returns number of chunks removed."""
-    collection = _get_client()
-    results = collection.get(where={"document_id": document_id})
+    print("REM: " + str(doc_id))
+    c = _get_client()
+    results = c.get(where={"document_id": doc_id})
     if not results["ids"]:
         return 0
-    collection.delete(ids=results["ids"])
+    c.delete(ids=results["ids"])
     return len(results["ids"])
 
 
-def semantic_search(query: str, top_k: int = 5, filter_doc_id: Optional[str] = None) -> list[dict]:
+def semantic_search(query: str, top_k: int = 5, filter_doc_id: Optional[int] = None) -> list[dict]:
     """
     Embed query -> retrieve top 20 from ChromaDB -> rerank -> return top_k.
     """
-    collection = _get_client()
-    embedder = _get_embedder()
-    reranker = _get_reranker()
+    c = _get_client()
+    e = _get_embedder()
+    r = _get_reranker()
 
-    query_embedding = embedder.encode([query], show_progress_bar=False).tolist()
+    # encode query
+    q_emb = e.encode([query], show_progress_bar=False).tolist()
 
-    where = {"document_id": filter_doc_id} if filter_doc_id else None
-    n_results = min(20, collection.count())
-    if n_results == 0:
+    filt = {"document_id": filter_doc_id} if filter_doc_id else None
+    
+    # check how many docs we have
+    cnt = c.count()
+    if cnt == 0:
         return []
+    
+    n_results = 20
+    if cnt < 20:
+        n_results = cnt
 
-    results = collection.query(
-        query_embeddings=query_embedding,
+    res = c.query(
+        query_embeddings=q_emb,
         n_results=n_results,
-        where=where,
+        where=filt,
         include=["documents", "metadatas", "distances"],
     )
 
-    docs = results["documents"][0]
-    metas = results["metadatas"][0]
-    distances = results["distances"][0]
+    docs = res["documents"][0]
+    m = res["metadatas"][0]
+    dist = res["distances"][0]
 
     if not docs:
         return []
 
     # Rerank with cross-encoder
     pairs = [[query, doc] for doc in docs]
-    scores = reranker.predict(pairs)
+    scores = r.predict(pairs)
 
+    # Sort results
     ranked = sorted(
-        zip(scores, docs, metas, distances),
+        zip(scores, docs, m, dist),
         key=lambda x: x[0],
         reverse=True,
     )[:top_k]
@@ -160,9 +173,10 @@ def semantic_search(query: str, top_k: int = 5, filter_doc_id: Optional[str] = N
     ]
 
 
-def get_document_context(document_id: str) -> list[dict]:
+def get_document_context(document_id: int) -> list[dict]:
     """Return all chunks for a document in order."""
     collection = _get_client()
+    # getting chunks from chroma
     results = collection.get(
         where={"document_id": document_id},
         include=["documents", "metadatas"],
@@ -170,8 +184,13 @@ def get_document_context(document_id: str) -> list[dict]:
     if not results["ids"]:
         return []
 
+    # sort by chunk index
     chunks = sorted(
         zip(results["documents"], results["metadatas"]),
         key=lambda x: x[1].get("chunk_index", 0),
     )
-    return [{"chunk_index": m.get("chunk_index"), "text": d} for d, m in chunks]
+    
+    final = []
+    for d, m in chunks:
+        final.append({"chunk_index": m.get("chunk_index"), "text": d})
+    return final

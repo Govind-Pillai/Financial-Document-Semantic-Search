@@ -8,6 +8,7 @@ from app.routes import auth, documents, roles, rag
 
 
 def _seed_roles_and_admin(db):
+    # This is to seed some default roles so the app works
     role_permissions_map = {
         "Admin": [
             "documents:upload", "documents:view", "documents:delete",
@@ -22,25 +23,29 @@ def _seed_roles_and_admin(db):
     for role_name, perm_names in role_permissions_map.items():
         role = db.query(models.Role).filter(models.Role.name == role_name).first()
         if not role:
+            # creating role here
             role = models.Role(name=role_name)
             db.add(role)
 
         for pname in perm_names:
             if pname not in perm_cache:
-                perm = db.query(models.Permission).filter(models.Permission.name == pname).first()
+                perm = db.query(models.Permission).filter(models.Permission.permName == pname).first()
                 if not perm:
-                    perm = models.Permission(name=pname)
+                    # new perm
+                    perm = models.Permission(permName=pname)
                     db.add(perm)
                 perm_cache[pname] = perm
-            if perm_cache[pname] not in role.permissions:
-                role.permissions.append(perm_cache[pname])
+            if perm_cache[pname] not in role.perms:
+                role.perms.append(perm_cache[pname])
 
     db.flush()
 
-    if not db.query(models.User).filter(models.User.username == "admin").first():
+    # check if admin exists
+    if not db.query(models.User).filter(models.User.user_name == "admin").first():
+        print("Creating admin user...")
         admin = models.User(
-            username="admin",
-            email="admin@example.com",
+            user_name="admin",
+            EmailAddress="admin@example.com",
             hashed_password=hash_password("admin123"),
         )
         admin_role = db.query(models.Role).filter(models.Role.name == "Admin").first()

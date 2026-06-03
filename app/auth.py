@@ -28,33 +28,37 @@ def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -
 
 
 def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)) -> models.User:
-    credentials_exception = HTTPException(
+    # getting user from token
+    exc = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail="Could not validate credentials",
         headers={"WWW-Authenticate": "Bearer"},
     )
     try:
-        payload = jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
-        user_id: str = payload.get("sub")
-        if user_id is None:
-            raise credentials_exception
+        data = jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
+        uid = data.get("sub")
+        if uid is None:
+            raise exc
     except JWTError:
-        raise credentials_exception
+        raise exc
 
-    user = db.query(models.User).filter(models.User.id == user_id).first()
-    if user is None:
-        raise credentials_exception
-    return user
+    # lookup in db
+    the_user = db.query(models.User).filter(models.User.id == int(uid)).first()
+    if the_user is None:
+        raise exc
+    return the_user
 
 
-def require_permission(permission: str):
-    def checker(current_user: models.User = Depends(get_current_user)):
-        user_perms = {
-            p.name
-            for role in current_user.roles
-            for p in role.permissions
-        }
-        if permission not in user_perms:
-            raise HTTPException(status_code=403, detail=f"Permission '{permission}' required")
-        return current_user
+def require_permission(perm: str):
+    # checking permissions
+    def checker(u: models.User = Depends(get_current_user)):
+        all_perms = []
+        for r in u.roles:
+            for p in r.perms:
+                all_perms.append(p.permName)
+        
+        if perm not in all_perms:
+            print(f"FORBIDDEN: {u.user_name} needs {perm}")
+            raise HTTPException(status_code=403, detail=f"Permission '{perm}' required")
+        return u
     return checker
